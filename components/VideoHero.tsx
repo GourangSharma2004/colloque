@@ -4,7 +4,7 @@ import { useEffect, useRef } from "react";
 import Link from "next/link";
 import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
-import { resolveHref } from "@/lib/features";
+import { isSectionEnabled, resolveHref } from "@/lib/features";
 
 const FRAME_COUNT = 192;
 const FRAMES_PATH = "/frames/frame_";
@@ -20,48 +20,83 @@ type Scene = {
   isHero?: boolean;
   hasCTA?: boolean;
   href?: string;
+  bodyMaxWidth?: string;
 };
 
-const scenes: Scene[] = [
-  { start: 0.00, end: 0.14, isScene0: true },
-  { start: 0.14, end: 0.30, isHero: true },
+type PillarScene = Omit<Scene, "start" | "end"> & {
+  section: string;
+  span: number;
+  numbered?: boolean;
+};
+
+// Spans sum to 0.70 so the original timing is kept when every pillar is live.
+const PILLAR_SCENES: PillarScene[] = [
   {
-    start: 0.30, end: 0.46,
-    label: "01 — PILLAR", title: "Intellect",
+    section: "intellect", span: 0.16, numbered: true, title: "Intellect",
     tagline: "The ideas that change how you see everything else.",
     body: "Deep documentation on concepts, phenomena, and essays most people encounter but never truly understand.\nOne topic. Every week.",
     href: "/intellect",
   },
   {
-    start: 0.46, end: 0.60,
-    label: "02 — PILLAR", title: "Book Summaries",
+    section: "book-summaries", span: 0.14, numbered: true, title: "Book Summaries",
     tagline: "The book took years to write. You'll feel it in thirty minutes.",
     body: "Not what it says. What it does to you — and what you do differently after.",
     href: "/book-summaries",
+    bodyMaxWidth: "640px",
   },
   {
-    start: 0.60, end: 0.72,
-    label: "03 — PILLAR", title: "AI Resources",
+    section: "ai-resources", span: 0.12, numbered: true, title: "AI Resources",
     tagline: "AI is only as sharp as the mind behind it.",
     body: "Tools, guides, frameworks, and models for people who want to think with AI — not hand their thinking over to it.",
     href: "/ai-resources",
+    bodyMaxWidth: "520px",
   },
   {
-    start: 0.72, end: 0.84,
-    label: "04 — PILLAR", title: "Community",
+    section: "community", span: 0.12, numbered: true, title: "Community",
     tagline: "This is where the thinking gets loud.",
     body: "A space to discuss, disagree, and go deeper — with people who actually read before they speak.",
     hasCTA: true,
     href: "/community",
   },
   {
-    start: 0.84, end: 1.00,
-    title: "The Log",
+    section: "the-log", span: 0.16, title: "The Log",
     tagline: "No performance. Just thinking out loud.",
     body: "A weekly record of what's being read, questioned, and reconsidered. A mind working in public.",
     href: "/the-log",
   },
 ];
+
+const INTRO_SPAN = 0.30;
+const MIN_PILLARS_SPAN = 0.30;
+const FULL_SCROLL_PERCENT = 600;
+
+const enabledPillars = PILLAR_SCENES.filter((p) => isSectionEnabled(p.section));
+const rawPillarsSpan = enabledPillars.reduce((sum, p) => sum + p.span, 0);
+const pillarsSpan = Math.max(MIN_PILLARS_SPAN, rawPillarsSpan);
+const totalSpan = INTRO_SPAN + pillarsSpan;
+// Shorten the pinned scroll when pillars are parked so the remaining scenes don't drag.
+const SCROLL_PERCENT = Math.round(FULL_SCROLL_PERCENT * totalSpan);
+
+const scenes: Scene[] = (() => {
+  const list: Scene[] = [
+    { start: 0, end: 0.14 / totalSpan, isScene0: true },
+    { start: 0.14 / totalSpan, end: INTRO_SPAN / totalSpan, isHero: true },
+  ];
+  let cursor = INTRO_SPAN;
+  let pillarNumber = 0;
+  enabledPillars.forEach((pillar, idx) => {
+    const { span, numbered } = pillar;
+    const scaledSpan = rawPillarsSpan > 0 ? (span / rawPillarsSpan) * pillarsSpan : 0;
+    const start = cursor / totalSpan;
+    cursor += scaledSpan;
+    const end = idx === enabledPillars.length - 1 ? 1 : cursor / totalSpan;
+    const label = numbered ? `${String(++pillarNumber).padStart(2, "0")} — PILLAR` : undefined;
+    list.push({ ...pillar, start, end, label });
+  });
+  return list;
+})();
+
+const SHOW_CREDIT_ON_LAST = !scenes.some((s) => s.hasCTA);
 
 // 25% power2.out fade-in | hold | 25% power2.in fade-out (last scene never fades out)
 function sceneOpacity(p: number, start: number, end: number): number {
@@ -103,7 +138,7 @@ export default function VideoHero() {
 
   useEffect(() => {
     // Prevent browser scroll restoration from showing a mid-animation pillar scene
-    // (e.g. the AI Resources scene at ~60-72% scroll) when the user navigates back.
+    // when the user navigates back.
     if (typeof window !== "undefined") {
       window.history.scrollRestoration = "manual";
       window.scrollTo(0, 0);
@@ -195,7 +230,7 @@ export default function VideoHero() {
       ScrollTrigger.create({
         trigger: section,
         start: "top top",
-        end: "+=600%",
+        end: `+=${SCROLL_PERCENT}%`,
         pin: true,
         pinSpacing: true,
         anticipatePin: 1,
@@ -558,7 +593,7 @@ export default function VideoHero() {
                       lineHeight: 1.75,
                       whiteSpace: "pre-line",
                       color: "rgba(245,239,230,0.70)",
-                      maxWidth: i === 3 ? "640px" : i === 4 ? "520px" : "500px",
+                      maxWidth: scene.bodyMaxWidth ?? "500px",
                       opacity: 0,
                     }}
                   >
@@ -616,7 +651,7 @@ export default function VideoHero() {
                   )}
                 </div>
               </div>
-              {scene.hasCTA && (
+              {(scene.hasCTA || (SHOW_CREDIT_ON_LAST && i === scenes.length - 1)) && (
                 <p
                   style={{
                     position: "absolute",

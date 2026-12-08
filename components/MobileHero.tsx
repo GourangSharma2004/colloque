@@ -1,10 +1,11 @@
 "use client";
 
 import Link from "next/link";
-import { resolveHref } from "@/lib/features";
+import { isSectionEnabled, resolveHref } from "@/lib/features";
 
 type Pillar = {
-  label: string;
+  section: string;
+  numbered: boolean;
   title: string;
   tagline: string;
   body: string;
@@ -14,7 +15,8 @@ type Pillar = {
 
 const PILLARS: Pillar[] = [
   {
-    label: "01 — PILLAR",
+    section: "intellect",
+    numbered: true,
     title: "Intellect",
     tagline: "The ideas that change how you see everything else.",
     body: "Deep documentation on concepts, phenomena, and essays most people encounter but never truly understand. One topic. Every week.",
@@ -22,7 +24,8 @@ const PILLARS: Pillar[] = [
     ctaLabel: "Explore →",
   },
   {
-    label: "02 — PILLAR",
+    section: "book-summaries",
+    numbered: true,
     title: "Book Summaries",
     tagline: "The book took years to write. You'll feel it in thirty minutes.",
     body: "Not what it says. What it does to you — and what you do differently after.",
@@ -30,7 +33,8 @@ const PILLARS: Pillar[] = [
     ctaLabel: "Explore →",
   },
   {
-    label: "03 — PILLAR",
+    section: "ai-resources",
+    numbered: true,
     title: "AI Resources",
     tagline: "AI is only as sharp as the mind behind it.",
     body: "Tools, guides, frameworks, and models for people who want to think with AI — not hand their thinking over to it.",
@@ -38,7 +42,8 @@ const PILLARS: Pillar[] = [
     ctaLabel: "Explore →",
   },
   {
-    label: "04 — PILLAR",
+    section: "community",
+    numbered: true,
     title: "Community",
     tagline: "This is where the thinking gets loud.",
     body: "A space to discuss, disagree, and go deeper — with people who actually read before they speak.",
@@ -46,7 +51,8 @@ const PILLARS: Pillar[] = [
     ctaLabel: "Enter the conversation →",
   },
   {
-    label: "",
+    section: "the-log",
+    numbered: false,
     title: "The Log",
     tagline: "No performance. Just thinking out loud.",
     body: "A weekly record of what's being read, questioned, and reconsidered. A mind working in public.",
@@ -54,6 +60,14 @@ const PILLARS: Pillar[] = [
     ctaLabel: "Explore →",
   },
 ];
+
+const VISIBLE_PILLARS = (() => {
+  let n = 0;
+  return PILLARS.filter((p) => isSectionEnabled(p.section)).map((p) => ({
+    ...p,
+    label: p.numbered ? `${String(++n).padStart(2, "0")} — PILLAR` : "",
+  }));
+})();
 
 const labelStyle: React.CSSProperties = {
   fontFamily: "var(--font-dm-sans), sans-serif",
@@ -169,7 +183,7 @@ export default function MobileHero() {
       </section>
 
       {/* ── Pillars: stacked cards, plain scroll ── */}
-      {PILLARS.map((pillar, i) => (
+      {VISIBLE_PILLARS.map((pillar, i) => (
         <section
           key={pillar.title}
           style={{
