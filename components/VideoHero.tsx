@@ -4,6 +4,7 @@ import { useEffect, useRef } from "react";
 import Link from "next/link";
 import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
+import { resolveHref } from "@/lib/features";
 
 const FRAME_COUNT = 192;
 const FRAMES_PATH = "/frames/frame_";
@@ -566,7 +567,7 @@ export default function VideoHero() {
                   {!scene.hasCTA && scene.href && (
                     <div style={{ marginTop: "2rem" }}>
                       <Link
-                        href={scene.href}
+                        href={resolveHref(scene.href)}
                         style={{
                           display: "inline-block",
                           border: "1px solid rgba(245,239,230,0.40)",
@@ -591,7 +592,7 @@ export default function VideoHero() {
                     <div style={{ marginTop: "2rem" }}>
                       <a
                         ref={ctaRef}
-                        href={scene.href ?? "#"}
+                        href={scene.href ? resolveHref(scene.href) : "#"}
                         style={{
                           display: "inline-block",
                           border: "1px solid rgba(245,239,230,0.40)",

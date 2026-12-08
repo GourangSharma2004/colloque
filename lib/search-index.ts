@@ -2,6 +2,7 @@
 
 // Import dynamically generated HTML content index
 import { HTML_SEARCH_INDEX, HTML_CONTENT_MAP } from './generated-search-index';
+import { isSectionEnabled } from './features';
 
 export type SearchResult = {
   id: string;
@@ -327,6 +328,9 @@ export function search(query: string): SearchResult[] {
   const results: SearchResult[] = [];
   
   SEARCH_INDEX.forEach((item) => {
+    // Skip sections parked in lib/features.ts
+    if (!isSectionEnabled(item.section)) return;
+
     let matchType: "title" | "heading" | "content" | undefined;
     const textMatch: string[] = [];
     

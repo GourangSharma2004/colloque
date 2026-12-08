@@ -1,7 +1,16 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { createServerClient } from "@supabase/ssr";
+import { isParkedPath } from "@/lib/features";
 
 export async function middleware(request: NextRequest) {
+  // Parked features (see lib/features.ts) redirect to home
+  if (isParkedPath(request.nextUrl.pathname)) {
+    const homeUrl = request.nextUrl.clone();
+    homeUrl.pathname = "/";
+    homeUrl.search = "";
+    return NextResponse.redirect(homeUrl);
+  }
+
   let supabaseResponse = NextResponse.next({ request });
 
   const supabase = createServerClient(
@@ -45,6 +54,6 @@ export async function middleware(request: NextRequest) {
 
 export const config = {
   matcher: [
-    "/((?!_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)",
+    "/((?!api/|api$|_next/|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico|html|pdf|css|js|map|txt|xml|json|woff|woff2|ttf|otf|mp4|webm|mp3)$).*)",
   ],
 };

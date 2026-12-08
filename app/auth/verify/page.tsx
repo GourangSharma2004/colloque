@@ -10,7 +10,7 @@ export default function AuthVerify() {
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     const code = params.get("code");
-    const next = params.get("next") || "/community";
+    const next = params.get("next") || "/book-summaries";
 
     (async () => {
       if (code && supabase) {

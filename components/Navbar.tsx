@@ -5,6 +5,7 @@ import Link from "next/link";
 import { Bookmark, Search, User, X, LogOut, Menu } from "lucide-react";
 import { useUser } from "@/lib/auth";
 import { search, type SearchResult } from "@/lib/search-index";
+import { isSectionEnabled, isParkedPath } from "@/lib/features";
 
 type BookmarkItem = {
   id: string;
@@ -51,6 +52,8 @@ const NAV_LINKS: NavLink[] = [
   { label: "The Log",         href: "/the-log",        key: "the-log",        separator: true },
 ];
 
+const VISIBLE_NAV_LINKS = NAV_LINKS.filter((link) => isSectionEnabled(link.key));
+
 type NavbarProps = {
   active?: string;
 };
@@ -93,6 +96,8 @@ export default function Navbar({ active }: NavbarProps) {
     setBookmarks(updated);
     saveBookmarks(updated);
   };
+
+  const visibleBookmarks = bookmarks.filter((b) => !isParkedPath(b.href));
 
   const handleMagicLink = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -150,7 +155,7 @@ export default function Navbar({ active }: NavbarProps) {
         className="hidden md:flex items-center gap-8"
         style={{ listStyle: "none", margin: 0, padding: 0 }}
       >
-        {NAV_LINKS.map((link) => {
+        {VISIBLE_NAV_LINKS.map((link) => {
           const isActive = active === link.key;
           const matchCount = sectionMatchCounts[link.key] || 0;
           const hasMatch = matchCount > 0;
@@ -267,8 +272,8 @@ export default function Navbar({ active }: NavbarProps) {
           onMouseEnter={(e) => { (e.currentTarget as HTMLButtonElement).style.color = "#F5EFE6"; }}
           onMouseLeave={(e) => { (e.currentTarget as HTMLButtonElement).style.color = bookmarkOpen ? "#F5EFE6" : "rgba(245,239,230,0.55)"; }}
         >
-          <Bookmark size={18} strokeWidth={1.5} fill={bookmarks.length > 0 ? "#C4973A" : "none"} />
-          {bookmarks.length > 0 && (
+          <Bookmark size={18} strokeWidth={1.5} fill={visibleBookmarks.length > 0 ? "#C4973A" : "none"} />
+          {visibleBookmarks.length > 0 && (
             <span style={{
               position: "absolute", top: "-4px", right: "-5px",
               width: "8px", height: "8px", borderRadius: "50%",
@@ -347,7 +352,7 @@ export default function Navbar({ active }: NavbarProps) {
           }}
         >
           <ul style={{ listStyle: "none", margin: 0, padding: "0.5rem 0" }}>
-            {NAV_LINKS.map((link) => {
+            {VISIBLE_NAV_LINKS.map((link) => {
               const isActive = active === link.key;
               return (
                 <li
@@ -412,7 +417,7 @@ export default function Navbar({ active }: NavbarProps) {
           </div>
 
           {/* Bookmark list */}
-          {bookmarks.length === 0 ? (
+          {visibleBookmarks.length === 0 ? (
             <div style={{
               padding: "1.5rem 1rem",
               textAlign: "center",
@@ -424,7 +429,7 @@ export default function Navbar({ active }: NavbarProps) {
             </div>
           ) : (
             <ul style={{ listStyle: "none", margin: 0, padding: "0.4rem 0", maxHeight: "320px", overflowY: "auto" }}>
-              {bookmarks
+              {visibleBookmarks
                 .sort((a, b) => b.lastRead - a.lastRead)
                 .slice(0, 1)
                 .map((bm) => (

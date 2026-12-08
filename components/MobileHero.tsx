@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { resolveHref } from "@/lib/features";
 
 type Pillar = {
   label: string;
@@ -218,7 +219,7 @@ export default function MobileHero() {
           </p>
           <div style={{ marginTop: "1.5rem" }}>
             <Link
-              href={pillar.href}
+              href={resolveHref(pillar.href)}
               style={{
                 display: "inline-block",
                 border: "1px solid rgba(44,44,44,0.30)",
