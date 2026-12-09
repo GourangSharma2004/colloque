@@ -91,13 +91,13 @@ export function useUser() {
     };
   }, []);
 
-  const signInWithMagicLink = useCallback(async (email: string) => {
+  const signInWithMagicLink = useCallback(async (email: string, data?: Record<string, string | number>) => {
     if (!isSupabaseConfigured) {
       // Dev fallback: simulate sign-in
       const mock = {
         id: "mock-123",
         email,
-        user_metadata: { full_name: email.split("@")[0] },
+        user_metadata: { full_name: email.split("@")[0], ...data },
       } as unknown as User;
       localStorage.setItem("colloque_mock_user", JSON.stringify(mock));
       setUser(mock);
@@ -110,6 +110,7 @@ export function useUser() {
       email,
       options: {
         emailRedirectTo: `${window.location.origin}/auth/callback`,
+        ...(data ? { data } : {}),
       },
     });
     

@@ -1,20 +1,19 @@
 "use client";
 
+import { useEffect, useMemo, useRef, useState } from "react";
+import Link from "next/link";
+import { motion, useReducedMotion } from "framer-motion";
+import { Search } from "lucide-react";
 import Navbar from "@/components/Navbar";
-import SearchHighlight from "@/components/SearchHighlight";
-import { motion } from "framer-motion";
+import BookCard, { FeaturedSummary } from "@/components/library/BookCard";
+import { COLORS, SANS, SERIF, glass } from "@/components/library/tokens";
+import { search } from "@/lib/search-index";
+import { DESKTOP_FRAMES, MOBILE_FRAMES } from "@/lib/frames.generated";
+import { getLatestSummary, getSummarySlug, getSummaryTags, type FeaturedBook } from "./data";
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
-export interface FeaturedBook {
-  title: string;
-  author: string;
-  tags: string;
-  quote: string;
-  cover: string;
-  href: string;
-  coverBg: string;
-}
+export type { FeaturedBook };
 
 export interface LibraryBook {
   genre: string;
@@ -31,664 +30,250 @@ interface BookSummariesClientProps {
   targetId: string;
 }
 
-// ── Design tokens ──────────────────────────────────────────────────────────────
+// ── Helpers ───────────────────────────────────────────────────────────────────
 
-const sp = "px-6 md:px-16 lg:px-24";
+const ALL = "All";
 
-const labelStyle: React.CSSProperties = {
-  fontFamily: "var(--font-dm-sans), sans-serif",
-  fontSize: "11px",
-  fontWeight: 500,
-  letterSpacing: "0.2em",
-  textTransform: "uppercase",
-  color: "#9A8E7E",
-};
+function stillUrl(set: typeof DESKTOP_FRAMES | typeof MOBILE_FRAMES): string {
+  const index = Math.round(0.55 * (set.counts[3] - 1)) + 1;
+  return `${set.basePath}/scene-4/${String(index).padStart(4, "0")}.webp`;
+}
+
+function LibraryBackdrop() {
+  const ref = useRef<HTMLDivElement>(null);
+  const [src, setSrc] = useState(stillUrl(DESKTOP_FRAMES));
+
+  useEffect(() => {
+    const mobile = window.innerWidth < 768 || window.matchMedia("(pointer: coarse)").matches;
+    if (mobile) setSrc(stillUrl(MOBILE_FRAMES));
+    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const el = ref.current;
+    if (mobile || reduced || !el) return;
+
+    let raf = 0;
+    let tx = 0, ty = 0, cx = 0, cy = 0;
+    const step = () => {
+      cx += (tx - cx) * 0.12;
+      cy += (ty - cy) * 0.12;
+      el.style.transform = `translate3d(${cx.toFixed(2)}px, ${cy.toFixed(2)}px, 0) scale(1.06)`;
+      raf = Math.abs(tx - cx) + Math.abs(ty - cy) > 0.1 ? requestAnimationFrame(step) : 0;
+    };
+    const onMove = (e: PointerEvent) => {
+      tx = (e.clientX / window.innerWidth - 0.5) * -20;
+      ty = (e.clientY / window.innerHeight - 0.5) * -14;
+      if (!raf) raf = requestAnimationFrame(step);
+    };
+    window.addEventListener("pointermove", onMove, { passive: true });
+    return () => {
+      window.removeEventListener("pointermove", onMove);
+      cancelAnimationFrame(raf);
+    };
+  }, []);
+
+  return (
+    <>
+      <div
+        ref={ref}
+        aria-hidden
+        style={{
+          position: "fixed",
+          inset: "-2%",
+          zIndex: 0,
+          backgroundImage: `url("${src}")`,
+          backgroundSize: "cover",
+          backgroundPosition: "center",
+          transform: "scale(1.06)",
+          willChange: "transform",
+        }}
+      />
+      <div
+        aria-hidden
+        style={{
+          position: "fixed",
+          inset: 0,
+          zIndex: 0,
+          background:
+            "linear-gradient(180deg, rgba(20,17,13,0.82) 0%, rgba(20,17,13,0.7) 30%, rgba(20,17,13,0.88) 70%, rgba(20,17,13,0.96) 100%)",
+        }}
+      />
+    </>
+  );
+}
 
 // ─────────────────────────────────────────────────────────────────────────────
 
-export default function BookSummariesClient({
-  featuredBooks,
-  libraryBooks,
-  query,
-  targetId,
-}: BookSummariesClientProps) {
+export default function BookSummariesClient({ featuredBooks, query, targetId }: BookSummariesClientProps) {
+  const prefersReduced = useReducedMotion();
+  const [q, setQ] = useState(query);
+  const [tag, setTag] = useState(ALL);
+
+  const latest = getLatestSummary(featuredBooks);
+
+  const tags = useMemo(() => {
+    const seen: string[] = [];
+    featuredBooks.forEach((b) => getSummaryTags(b).forEach((t) => { if (!seen.includes(t)) seen.push(t); }));
+    return [ALL, ...seen];
+  }, [featuredBooks]);
+
+  const indexKeys = useMemo(() => {
+    if (!q.trim()) return null;
+    const keys = new Set<string>();
+    search(q)
+      .filter((r) => r.section === "book-summaries")
+      .forEach((r) => {
+        keys.add(getSummarySlug(r.href).toLowerCase());
+        keys.add(r.title.toLowerCase());
+      });
+    return keys;
+  }, [q]);
+
+  const filtered = useMemo(() => {
+    const needle = q.trim().toLowerCase();
+    return featuredBooks.filter((b) => {
+      if (tag !== ALL && !getSummaryTags(b).includes(tag)) return false;
+      if (!needle) return true;
+      const local = [b.title, b.author, b.tags, b.quote].join(" ").toLowerCase();
+      return (
+        local.includes(needle) ||
+        !!indexKeys?.has(getSummarySlug(b.href).toLowerCase()) ||
+        !!indexKeys?.has(b.title.toLowerCase())
+      );
+    });
+  }, [featuredBooks, q, tag, indexKeys]);
+
+  const filtering = q.trim() !== "" || tag !== ALL;
+
+  useEffect(() => {
+    if (!targetId) return;
+    document.getElementById(targetId)?.scrollIntoView({ block: "start" });
+  }, [targetId]);
+
+  const chip = (selected: boolean): React.CSSProperties => ({
+    flexShrink: 0,
+    padding: "0.45rem 0.9rem",
+    minHeight: "34px",
+    borderRadius: "999px",
+    border: `1px solid ${selected ? COLORS.gold : "rgba(201,168,76,0.3)"}`,
+    background: selected ? COLORS.gold : "rgba(20,17,13,0.45)",
+    color: selected ? COLORS.dark : COLORS.cream,
+    fontFamily: SANS,
+    fontSize: "12.5px",
+    fontWeight: selected ? 500 : 400,
+    cursor: "pointer",
+    whiteSpace: "nowrap",
+  });
+
   return (
-    <div style={{ backgroundColor: "#F0EBE3", minHeight: "100vh" }}>
+    <div style={{ position: "relative", minHeight: "100vh", background: COLORS.dark, color: COLORS.cream }}>
+      <LibraryBackdrop />
       <Navbar active="book-summaries" />
-      <SearchHighlight query={query} targetId={targetId}>
-        <div style={{ minHeight: "100%" }}>
 
-          {/* ── B. Hero ─────────────────────────────────────────────────────────── */}
-          <section
-            className="relative flex flex-col items-center justify-center text-center px-6 overflow-hidden"
-            style={{ height: "38vh", minHeight: "240px", paddingTop: "56px" }}
-          >
-            {/* Video background */}
-            <video
-              autoPlay
-              loop
-              muted
-              playsInline
-              style={{
-                position: "absolute",
-                inset: 0,
-                width: "100%",
-                height: "100%",
-                objectFit: "cover",
-                objectPosition: "center 40%",
-              }}
-            >
-              <source src="/video/Book-Summary.mp4" type="video/mp4" />
-            </video>
-
-            {/* Dark gradient overlay */}
-            <div
-              style={{
-                position: "absolute",
-                inset: 0,
-                background:
-                  "linear-gradient(to bottom, rgba(0,0,0,0.50) 0%, rgba(0,0,0,0.40) 50%, rgba(0,0,0,0.65) 100%)",
-              }}
-            />
-
-            {/* Content */}
-            <div style={{ position: "relative", zIndex: 10 }}>
-              <motion.h1
-                initial={{ opacity: 0, y: 32 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.8, ease: [0.22, 1, 0.36, 1] }}
-                style={{
-                  fontFamily: "var(--font-cormorant), Georgia, serif",
-                  fontSize: "clamp(52px, 8vw, 96px)",
-                  fontStyle: "italic",
-                  fontWeight: 700,
-                  lineHeight: 1,
-                  color: "#F5EFE6",
-                  letterSpacing: "-0.02em",
-                  textShadow: "0 2px 40px rgba(0,0,0,0.45)",
-                }}
-              >
-                Book Summaries
-              </motion.h1>
-
-              <motion.p
-                initial={{ opacity: 0, y: 20 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.8, ease: [0.22, 1, 0.36, 1], delay: 0.2 }}
-                style={{
-                  fontFamily: "var(--font-dm-sans), sans-serif",
-                  fontSize: "17px",
-                  fontWeight: 300,
-                  color: "rgba(245, 239, 230, 0.80)",
-                  marginTop: "1.25rem",
-                  lineHeight: 1.6,
-                  textShadow: "0 1px 20px rgba(0,0,0,0.5)",
-                }}
-              >
-                The book took years to write. You&apos;ll feel it in thirty minutes.
-              </motion.p>
-
-              <motion.div
-                initial={{ opacity: 0, scaleX: 0 }}
-                animate={{ opacity: 1, scaleX: 1 }}
-                transition={{ duration: 0.6, ease: "easeOut", delay: 0.45 }}
-                style={{
-                  width: "96px",
-                  borderTop: "1px solid rgba(245,239,230,0.40)",
-                  marginTop: "1.5rem",
-                  marginLeft: "auto",
-                  marginRight: "auto",
-                  transformOrigin: "center",
-                }}
-              />
+      <main style={{ position: "relative", zIndex: 1, padding: "72px clamp(1rem, 4vw, 3rem) 3rem", maxWidth: "1280px", margin: "0 auto" }}>
+        {/* ── Sticky glass header ── */}
+        <header
+          style={{
+            ...glass,
+            position: "sticky",
+            top: "64px",
+            zIndex: 20,
+            padding: "clamp(0.9rem, 2vw, 1.25rem) clamp(1rem, 2.4vw, 1.6rem)",
+            boxShadow: "0 18px 40px rgba(0,0,0,0.35)",
+          }}
+        >
+          <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: "0.75rem 1.5rem", justifyContent: "space-between" }}>
+            <h1 style={{ fontFamily: SERIF, fontWeight: 600, fontSize: "clamp(30px, 4vw, 46px)", lineHeight: 1, color: COLORS.cream, margin: 0 }}>
+              The Library
+            </h1>
+            <div style={{ display: "flex", alignItems: "center", gap: "1rem", flex: "1 1 280px", justifyContent: "flex-end" }}>
+              <div style={{ position: "relative", flex: "1 1 auto", maxWidth: "360px" }}>
+                <Search size={15} strokeWidth={1.6} aria-hidden style={{ position: "absolute", left: "0.85rem", top: "50%", transform: "translateY(-50%)", color: COLORS.faint, pointerEvents: "none" }} />
+                <input
+                  type="search"
+                  className="lib-focus lib-input"
+                  aria-label="Search summaries"
+                  placeholder="Search titles, authors, ideas…"
+                  value={q}
+                  onChange={(e) => setQ(e.target.value)}
+                  style={{
+                    width: "100%",
+                    boxSizing: "border-box",
+                    minHeight: "42px",
+                    padding: "0.6rem 0.9rem 0.6rem 2.3rem",
+                    borderRadius: "999px",
+                    border: "1px solid rgba(201,168,76,0.3)",
+                    background: "rgba(245,239,230,0.07)",
+                    color: COLORS.cream,
+                    fontFamily: SANS,
+                    fontSize: "14px",
+                    outline: "none",
+                    caretColor: COLORS.gold,
+                  }}
+                />
+              </div>
+              <p aria-live="polite" style={{ fontFamily: SANS, fontSize: "13px", color: COLORS.muted, margin: 0, whiteSpace: "nowrap" }}>
+                {filtered.length} {filtered.length === 1 ? "summary" : "summaries"}
+              </p>
             </div>
+          </div>
+          <div className="lib-row" role="group" aria-label="Filter by topic" style={{ display: "flex", gap: "0.5rem", overflowX: "auto", marginTop: "0.85rem", paddingBottom: "2px", scrollbarWidth: "none" }}>
+            {tags.map((t) => (
+              <button key={t} type="button" className="lib-focus" aria-pressed={tag === t} onClick={() => setTag(t)} style={chip(tag === t)}>
+                {t}
+              </button>
+            ))}
+          </div>
+        </header>
+
+        {/* ── Latest ── */}
+        {!filtering && latest && (
+          <section aria-label="Latest summary" style={{ marginTop: "clamp(1.5rem, 4vw, 2.5rem)" }}>
+            <FeaturedSummary book={latest} label="Latest" headingLevel="h2" />
           </section>
+        )}
 
-          {/* ── C. Featured Reads — 3-column portrait grid ──────────────────────── */}
-          <section
-            className={`${sp} py-16`}
-            style={{ borderTop: "1px solid #E0D9D0" }}
-          >
-            <p style={{ ...labelStyle, marginBottom: "2rem" }}>Featured Reads</p>
-
-            <style jsx global>{`
-              @media (max-width: 767px) {
-                .bs-featured-grid { grid-template-columns: 1fr 1fr !important; }
-                .bs-coming-next-grid { grid-template-columns: 1fr !important; gap: 2.5rem !important; }
-                .bs-coming-next-item { flex-direction: column !important; gap: 0.5rem !important; }
-                .bs-coming-next-item > div { min-width: 100% !important; }
-                .bs-coming-next-item span { padding-top: 0 !important; }
-                .bs-vote-form-row { flex-direction: column !important; }
-                .bs-vote-name { width: 100% !important; align-items: flex-start !important; }
-                .bs-footer { position: static !important; flex-direction: column !important; gap: 0.75rem !important; }
-                .bs-footer-quote, .bs-footer-cadence { display: none !important; }
-              }
-              @media (max-width: 480px) {
-                .bs-featured-grid { grid-template-columns: 1fr !important; }
-              }
-            `}</style>
+        {/* ── Grid ── */}
+        <section aria-label="All summaries" style={{ marginTop: "clamp(1.75rem, 4vw, 3rem)" }}>
+          {filtered.length === 0 ? (
+            <div style={{ ...glass, padding: "3rem 1.5rem", textAlign: "center" }}>
+              <p style={{ fontFamily: SERIF, fontStyle: "italic", fontSize: "26px", color: COLORS.cream, margin: 0 }}>No summaries match.</p>
+              <button
+                type="button"
+                className="lib-focus"
+                onClick={() => { setQ(""); setTag(ALL); }}
+                style={{ marginTop: "1rem", background: "none", border: "none", cursor: "pointer", fontFamily: SANS, fontSize: "13px", color: COLORS.gold, textDecoration: "underline", textUnderlineOffset: "3px" }}
+              >
+                Clear filters
+              </button>
+            </div>
+          ) : (
             <div
-              className="bs-featured-grid"
               style={{
                 display: "grid",
-                gridTemplateColumns: "repeat(4, 1fr)",
-                gap: "1.5rem",
+                gridTemplateColumns: "repeat(auto-fill, minmax(min(44%, 180px), 1fr))",
+                gap: "clamp(1.5rem, 3vw, 2.25rem) clamp(1rem, 2.4vw, 1.75rem)",
               }}
             >
-              {featuredBooks.map((book, idx) => (
-                <div
-                  key={idx}
-                  style={{
-                    border: "1px solid #C9B99A",
-                    backgroundColor: "#EAE4DC",
-                    display: "flex",
-                    flexDirection: "column",
-                  }}
+              {filtered.map((book, i) => (
+                <motion.div
+                  key={book.href}
+                  initial={prefersReduced ? { opacity: 0 } : { opacity: 0, y: 24 }}
+                  whileInView={{ opacity: 1, y: 0 }}
+                  viewport={{ once: true, margin: "-40px" }}
+                  transition={{ duration: prefersReduced ? 0.2 : 0.55, delay: prefersReduced ? 0 : (i % 6) * 0.06, ease: [0.2, 0.7, 0.2, 1] }}
                 >
-                  {/* Cover image */}
-                  <div
-                    style={{
-                      backgroundColor: book.coverBg,
-                      display: "flex",
-                      alignItems: "center",
-                      justifyContent: "center",
-                      padding: "1.5rem 0.75rem",
-                      height: "260px",
-                    }}
-                  >
-                    {book.cover ? (
-                      <img
-                        src={book.cover}
-                        alt={book.title}
-                        style={{
-                          maxHeight: "220px",
-                          width: "auto",
-                          objectFit: "contain",
-                          display: "block",
-                        }}
-                      />
-                    ) : (
-                      <div
-                        style={{
-                          width: "140px",
-                          height: "210px",
-                          backgroundColor: "#1C1A17",
-                          display: "flex",
-                          flexDirection: "column",
-                          alignItems: "center",
-                          justifyContent: "center",
-                          padding: "1.25rem 1rem",
-                          boxShadow: "4px 4px 16px rgba(0,0,0,0.25)",
-                          gap: "0.75rem",
-                        }}
-                      >
-                        <div
-                          style={{
-                            width: "32px",
-                            height: "1px",
-                            backgroundColor: "#C9A84C",
-                          }}
-                        />
-                        <p
-                          style={{
-                            fontFamily: "var(--font-cormorant), Georgia, serif",
-                            fontSize: "15px",
-                            fontStyle: "italic",
-                            fontWeight: 700,
-                            color: "#F5EFE6",
-                            textAlign: "center",
-                            lineHeight: 1.3,
-                          }}
-                        >
-                          {book.title}
-                        </p>
-                        <div
-                          style={{
-                            width: "32px",
-                            height: "1px",
-                            backgroundColor: "#C9A84C",
-                          }}
-                        />
-                        <p
-                          style={{
-                            fontFamily: "var(--font-dm-sans), sans-serif",
-                            fontSize: "10px",
-                            fontWeight: 300,
-                            color: "#9A8E7E",
-                            textAlign: "center",
-                            letterSpacing: "0.05em",
-                          }}
-                        >
-                          {book.author}
-                        </p>
-                      </div>
-                    )}
-                  </div>
-
-                  {/* Text area */}
-                  <div
-                    style={{
-                      padding: "1.75rem 1.75rem 2rem",
-                      borderTop: "2px solid #C9B99A",
-                      display: "flex",
-                      flexDirection: "column",
-                      flex: 1,
-                      textAlign: "center",
-                      alignItems: "center",
-                    }}
-                  >
-                    <h2
-                      style={{
-                        fontFamily: "var(--font-cormorant), Georgia, serif",
-                        fontSize: "clamp(24px, 2.5vw, 34px)",
-                        fontStyle: "italic",
-                        fontWeight: 700,
-                        lineHeight: 1.05,
-                        color: "#1C1A17",
-                        marginBottom: "0.4rem",
-                      }}
-                    >
-                      {book.title}
-                    </h2>
-
-                    <p
-                      style={{
-                        fontFamily: "var(--font-dm-sans), sans-serif",
-                        fontSize: "12px",
-                        fontWeight: 300,
-                        color: "#7A7060",
-                        marginBottom: "1rem",
-                      }}
-                    >
-                      {book.author}
-                    </p>
-
-                    <div style={{ borderTop: "1px solid #C9B99A", marginBottom: "1rem" }} />
-
-                    <p
-                      style={{
-                        fontFamily: "var(--font-cormorant), Georgia, serif",
-                        fontSize: "17px",
-                        fontStyle: "italic",
-                        fontWeight: 400,
-                        color: "#3D3730",
-                        lineHeight: 1.5,
-                        flex: 1,
-                        marginBottom: "1rem",
-                      }}
-                    >
-                      &ldquo;{book.quote}&rdquo;
-                    </p>
-
-                    <p
-                      style={{
-                        fontFamily: "var(--font-dm-sans), sans-serif",
-                        fontSize: "10px",
-                        color: "#9A8E7E",
-                        letterSpacing: "0.06em",
-                        marginBottom: "1.25rem",
-                      }}
-                    >
-                      {book.tags}
-                    </p>
-
-                    <a
-                      href={book.href}
-                      style={{
-                        fontFamily: "var(--font-dm-sans), sans-serif",
-                        fontSize: "12px",
-                        fontWeight: 500,
-                        letterSpacing: "0.08em",
-                        color: "#1C1A17",
-                        border: "1px solid #1C1A17",
-                        padding: "8px 20px",
-                        textDecoration: "none",
-                        display: "inline-block",
-                        transition: "all 0.3s",
-                        backgroundColor: "transparent",
-                        alignSelf: "center",
-                      }}
-                      onMouseEnter={(e) => {
-                        const el = e.currentTarget as HTMLAnchorElement;
-                        el.style.backgroundColor = "#1C1A17";
-                        el.style.color = "#F0EBE3";
-                      }}
-                      onMouseLeave={(e) => {
-                        const el = e.currentTarget as HTMLAnchorElement;
-                        el.style.backgroundColor = "transparent";
-                        el.style.color = "#1C1A17";
-                      }}
-                    >
-                      Read the Summary →
-                    </a>
-                  </div>
-                </div>
+                  <BookCard book={book} />
+                </motion.div>
               ))}
             </div>
-          </section>
+          )}
+        </section>
 
-          {/* ── D. Coming Next + Vote Form (side by side) ────────────────────────── */}
-          <section
-            className={`${sp} py-16`}
-            style={{ borderTop: "1px solid #E0D9D0", backgroundColor: "#EAE4DC" }}
-          >
-            <div className="bs-coming-next-grid" style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "4rem", alignItems: "start" }}>
-
-              {/* Left — Coming Next list */}
-              <div>
-                <p style={{ ...labelStyle, marginBottom: "1.5rem" }}>Coming Next</p>
-
-                <div style={{ display: "flex", flexDirection: "column" }}>
-                  {[
-                    { genre: "Memoir",        title: "Shoe Dog",                    author: "Phil Knight",                          hook: "The obsessive, risk-everything origin story of the shoe that changed sport forever." },
-                    { genre: "Creativity",    title: "Big Magic",                   author: "Elizabeth Gilbert",                    hook: "Ideas are alive. They're looking for a worthy partner — the question is whether that's you." },
-                    { genre: "Relationships", title: "Mating in Captivity",         author: "Esther Perel",                         hook: "Desire and domesticity are opposites. Can you sustain both inside the same relationship?" },
-                    { genre: "Stoicism",      title: "Meditations",                 author: "Marcus Aurelius",                      hook: "Private notes from the most powerful man in the world — written only for himself." },
-                  ].map((book, idx, arr) => (
-                    <div
-                      className="bs-coming-next-item"
-                      key={idx}
-                      style={{
-                        display: "flex",
-                        alignItems: "flex-start",
-                        gap: "1.25rem",
-                        padding: "1.1rem 0",
-                        borderBottom: idx < arr.length - 1 ? "1px solid #D4C9B8" : "none",
-                      }}
-                    >
-                      <span
-                        style={{
-                          fontFamily: "var(--font-dm-sans), sans-serif",
-                          fontSize: "10px",
-                          fontWeight: 500,
-                          letterSpacing: "0.15em",
-                          textTransform: "uppercase",
-                          color: "#9A8E7E",
-                          minWidth: "90px",
-                          flexShrink: 0,
-                          paddingTop: "4px",
-                        }}
-                      >
-                        {book.genre}
-                      </span>
-                      {/* Title + Author */}
-                      <div style={{ minWidth: "200px", flexShrink: 0 }}>
-                        <p
-                          style={{
-                            fontFamily: "var(--font-cormorant), Georgia, serif",
-                            fontSize: "22px",
-                            fontStyle: "italic",
-                            fontWeight: 600,
-                            color: "#1C1A17",
-                            lineHeight: 1.1,
-                          }}
-                        >
-                          {book.title}
-                        </p>
-                        <p
-                          style={{
-                            fontFamily: "var(--font-dm-sans), sans-serif",
-                            fontSize: "12px",
-                            fontWeight: 300,
-                            color: "#7A7060",
-                            marginTop: "0.2rem",
-                          }}
-                        >
-                          {book.author}
-                        </p>
-                      </div>
-
-                      {/* Hook — same horizontal level */}
-                      <p
-                        style={{
-                          fontFamily: "var(--font-dm-sans), sans-serif",
-                          fontSize: "13px",
-                          fontWeight: 300,
-                          color: "#5A5348",
-                          lineHeight: 1.55,
-                          flex: 1,
-                        }}
-                      >
-                        {book.hook}
-                      </p>
-                      <span
-                        style={{
-                          fontFamily: "var(--font-dm-sans), sans-serif",
-                          fontSize: "10px",
-                          fontStyle: "italic",
-                          color: "#B0A394",
-                          flexShrink: 0,
-                          paddingTop: "4px",
-                        }}
-                      >
-                        Soon
-                      </span>
-                    </div>
-                  ))}
-                </div>
-              </div>
-
-              {/* Right — Vote form */}
-              <div style={{ textAlign: "center" }}>
-                <p style={{ ...labelStyle, marginBottom: "0.75rem" }}>Vote Next</p>
-
-                <h2
-                  style={{
-                    fontFamily: "var(--font-cormorant), Georgia, serif",
-                    fontSize: "clamp(26px, 3vw, 38px)",
-                    fontStyle: "italic",
-                    fontWeight: 700,
-                    color: "#1C1A17",
-                    lineHeight: 1.1,
-                    marginBottom: "0.6rem",
-                  }}
-                >
-                  Which book should we summarise next?
-                </h2>
-
-                <p
-                  style={{
-                    fontFamily: "var(--font-dm-sans), sans-serif",
-                    fontSize: "14px",
-                    fontWeight: 300,
-                    color: "#7A7060",
-                    marginBottom: "1.75rem",
-                    lineHeight: 1.6,
-                  }}
-                >
-                  Drop a title. If enough readers ask for it, it moves to the top of the queue.
-                </p>
-
-                <form
-                  onSubmit={(e) => e.preventDefault()}
-                  style={{ display: "flex", flexDirection: "column", gap: "0.875rem", alignItems: "center" }}
-                >
-                  {/* Row 1: Book Title + Author Name side by side */}
-                  <div className="bs-vote-form-row" style={{ display: "flex", gap: "0.75rem", width: "100%" }}>
-                    <div style={{ display: "flex", flexDirection: "column", gap: "0.35rem", flex: 1 }}>
-                      <label
-                        style={{
-                          fontFamily: "var(--font-dm-sans), sans-serif",
-                          fontSize: "10px",
-                          fontWeight: 500,
-                          letterSpacing: "0.15em",
-                          textTransform: "uppercase",
-                          color: "#9A8E7E",
-                        }}
-                      >
-                        Book Title
-                      </label>
-                      <input
-                        type="text"
-                        placeholder="e.g. The Almanack of Naval Ravikant"
-                        style={{
-                          fontFamily: "var(--font-dm-sans), sans-serif",
-                          fontSize: "14px",
-                          fontWeight: 300,
-                          color: "#1C1A17",
-                          backgroundColor: "#F0EBE3",
-                          border: "1px solid #C9B99A",
-                          padding: "11px 16px",
-                          outline: "none",
-                          width: "100%",
-                        }}
-                      />
-                    </div>
-
-                    <div style={{ display: "flex", flexDirection: "column", gap: "0.35rem", flex: 1 }}>
-                      <label
-                        style={{
-                          fontFamily: "var(--font-dm-sans), sans-serif",
-                          fontSize: "10px",
-                          fontWeight: 500,
-                          letterSpacing: "0.15em",
-                          textTransform: "uppercase",
-                          color: "#9A8E7E",
-                        }}
-                      >
-                        Author Name
-                      </label>
-                      <input
-                        type="text"
-                        placeholder="e.g. Eric Jorgenson"
-                        style={{
-                          fontFamily: "var(--font-dm-sans), sans-serif",
-                          fontSize: "14px",
-                          fontWeight: 300,
-                          color: "#1C1A17",
-                          backgroundColor: "#F0EBE3",
-                          border: "1px solid #C9B99A",
-                          padding: "11px 16px",
-                          outline: "none",
-                          width: "100%",
-                        }}
-                      />
-                    </div>
-                  </div>
-
-                  {/* Row 2: Your Name — centered, same width as row above */}
-                  <div className="bs-vote-name" style={{ display: "flex", flexDirection: "column", gap: "0.35rem", alignItems: "center", width: "50%" }}>
-                    <label
-                      style={{
-                        fontFamily: "var(--font-dm-sans), sans-serif",
-                        fontSize: "10px",
-                        fontWeight: 500,
-                        letterSpacing: "0.15em",
-                        textTransform: "uppercase",
-                        color: "#9A8E7E",
-                      }}
-                    >
-                      Your Name
-                    </label>
-                    <input
-                      type="text"
-                      placeholder="e.g. Gourang"
-                      style={{
-                        fontFamily: "var(--font-dm-sans), sans-serif",
-                        fontSize: "14px",
-                        fontWeight: 300,
-                        color: "#1C1A17",
-                        backgroundColor: "#F0EBE3",
-                        border: "1px solid #C9B99A",
-                        padding: "11px 16px",
-                        outline: "none",
-                        width: "100%",
-                        textAlign: "center",
-                      }}
-                    />
-                  </div>
-
-                  <button
-                    type="submit"
-                    style={{
-                      fontFamily: "var(--font-dm-sans), sans-serif",
-                      fontSize: "13px",
-                      fontWeight: 500,
-                      letterSpacing: "0.08em",
-                      color: "#F0EBE3",
-                      backgroundColor: "#1C1A17",
-                      border: "1px solid #1C1A17",
-                      padding: "12px 24px",
-                      cursor: "pointer",
-                      transition: "all 0.3s",
-                      marginTop: "0.25rem",
-                      alignSelf: "center",
-                    }}
-                    onMouseEnter={(e) => {
-                      const el = e.currentTarget as HTMLButtonElement;
-                      el.style.backgroundColor = "#3D3730";
-                    }}
-                    onMouseLeave={(e) => {
-                      const el = e.currentTarget as HTMLButtonElement;
-                      el.style.backgroundColor = "#1C1A17";
-                    }}
-                  >
-                    Submit Recommendation →
-                  </button>
-
-                  <p
-                    style={{
-                      fontFamily: "var(--font-dm-sans), sans-serif",
-                      fontSize: "11px",
-                      color: "#9A8E7E",
-                      letterSpacing: "0.03em",
-                    }}
-                  >
-                    No sign-up needed. We read every suggestion.
-                  </p>
-                </form>
-              </div>
-
-            </div>
-          </section>
-
-          {/* ── F. Footer ───────────────────────────────────────────────────────── */}
-          <footer
-            className={`bs-footer ${sp} py-8 flex items-center justify-center relative`}
-            style={{ backgroundColor: "#1C1A17" }}
-          >
-            <p
-              className="bs-footer-quote"
-              style={{
-                fontFamily: "var(--font-cormorant), Georgia, serif",
-                fontSize: "18px",
-                fontStyle: "italic",
-                fontWeight: 600,
-                color: "#F0EBE3",
-                position: "absolute",
-                left: "1.5rem",
-              }}
-            >
-              &ldquo;Not what it says. What it does to you — and what you do differently after.&rdquo;
-            </p>
-
-            <p
-              style={{
-                fontFamily: "var(--font-dm-sans), sans-serif",
-                fontSize: "16px",
-                fontWeight: 600,
-                color: "#F0EBE3",
-              }}
-            >
-              © Colloque · Built for thinkers.
-            </p>
-            <p
-              className="bs-footer-cadence"
-              style={{
-                fontFamily: "var(--font-dm-sans), sans-serif",
-                fontSize: "12px",
-                fontWeight: 500,
-                fontStyle: "italic",
-                color: "#F0EBE3",
-                position: "absolute",
-                right: "6rem",
-              }}
-            >
-              One summary every week.
-            </p>
-          </footer>
-        </div>
-      </SearchHighlight>
+        <footer style={{ marginTop: "4rem", display: "flex", justifyContent: "center", gap: "1.25rem", alignItems: "center", flexWrap: "wrap" }}>
+          <span style={{ fontFamily: SERIF, fontStyle: "italic", fontWeight: 700, fontSize: "18px", color: COLORS.gold }}>Colloque</span>
+          <Link href="/privacy" className="lib-focus" style={{ fontFamily: SANS, fontSize: "12px", color: COLORS.muted, textDecoration: "none" }}>Privacy</Link>
+          <Link href="/terms" className="lib-focus" style={{ fontFamily: SANS, fontSize: "12px", color: COLORS.muted, textDecoration: "none" }}>Terms</Link>
+        </footer>
+      </main>
     </div>
   );
 }

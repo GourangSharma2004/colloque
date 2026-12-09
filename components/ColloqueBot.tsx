@@ -1,7 +1,7 @@
 'use client';
 
-import { useState } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
+import { useEffect, useState } from 'react';
+import { motion, AnimatePresence, useAnimationControls } from 'framer-motion';
 import { MessageCircle, X, Send, BookOpen, FileText, Loader2 } from 'lucide-react';
 
 type Mode = 'define' | 'summarize';
@@ -17,6 +17,20 @@ export default function ColloqueBot() {
   const [input, setInput] = useState('');
   const [messages, setMessages] = useState<Message[]>([]);
   const [isLoading, setIsLoading] = useState(false);
+  const pulse = useAnimationControls();
+
+  // One soft pulse when the landing page's Margin scene asks for it
+  useEffect(() => {
+    const handlePulse = () => {
+      pulse.start({
+        scale: [1, 1.14, 1],
+        boxShadow: ['0 0 0 0 rgba(201,168,76,0.55)', '0 0 0 14px rgba(201,168,76,0)', '0 0 0 0 rgba(201,168,76,0)'],
+        transition: { duration: 1.1, ease: 'easeOut' },
+      });
+    };
+    window.addEventListener('colloque-bot-pulse', handlePulse);
+    return () => window.removeEventListener('colloque-bot-pulse', handlePulse);
+  }, [pulse]);
 
   const handleSend = async () => {
     if (!input.trim() || isLoading) return;
@@ -75,6 +89,8 @@ export default function ColloqueBot() {
       {/* Floating Button */}
       <motion.button
         onClick={() => setIsOpen(!isOpen)}
+        animate={pulse}
+        aria-label={isOpen ? 'Close reading assistant' : 'Open reading assistant'}
         className="fixed bottom-6 right-6 w-14 h-14 rounded-full bg-[#C9A84C] text-[#1C1914] shadow-lg hover:scale-110 transition-transform z-[10000] flex items-center justify-center"
         whileHover={{ scale: 1.1 }}
         whileTap={{ scale: 0.95 }}

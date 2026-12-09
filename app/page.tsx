@@ -1,21 +1,7 @@
-import type { Metadata } from "next";
-import HomeHero from "@/components/HomeHero";
-
-export const metadata: Metadata = {
-  title: "Colloque",
-  description: "Read well. Think sharp. Speak with weight. A curated space for ideas, books, and the examined life.",
-  openGraph: {
-    title: "Colloque",
-    description: "Read well. Think sharp. Speak with weight.",
-    url: "https://colloque.in",
-    images: [{ url: "/api/og?title=Colloque", width: 1200, height: 630 }],
-  },
-};
+import LibraryScroll from "@/components/library/LibraryScroll";
+import { FEATURED_BOOKS_STATIC, getLatestSummary } from "@/app/book-summaries/data";
 
 export default function Home() {
-  return (
-    <main>
-      <HomeHero />
-    </main>
-  );
+  const latest = getLatestSummary(FEATURED_BOOKS_STATIC) ?? FEATURED_BOOKS_STATIC[0];
+  return <LibraryScroll books={FEATURED_BOOKS_STATIC} latest={latest} />;
 }

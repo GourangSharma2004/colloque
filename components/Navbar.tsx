@@ -126,10 +126,10 @@ export default function Navbar({ active }: NavbarProps) {
       style={{
         height: "56px",
         zIndex: 999,
-        backgroundColor: scrolled ? "rgba(28, 25, 20, 0.88)" : "transparent",
-        backdropFilter: scrolled ? "blur(12px)" : "none",
-        WebkitBackdropFilter: scrolled ? "blur(12px)" : "none",
-        borderBottom: scrolled ? "1px solid rgba(245,239,230,0.10)" : "1px solid rgba(245,239,230,0.06)",
+        backgroundColor: scrolled ? "rgba(28, 25, 20, 0.55)" : "transparent",
+        backdropFilter: scrolled ? "blur(14px)" : "none",
+        WebkitBackdropFilter: scrolled ? "blur(14px)" : "none",
+        borderBottom: scrolled ? "1px solid rgba(201,168,76,0.25)" : "1px solid transparent",
         transition: "background-color 0.3s ease, backdrop-filter 0.3s ease, border-color 0.3s ease",
       }}
     >
@@ -262,7 +262,7 @@ export default function Navbar({ active }: NavbarProps) {
         <button
           ref={bookmarkBtnRef}
           aria-label="Bookmark"
-          onClick={() => setBookmarkOpen((o) => !o)}
+          onClick={() => { setBookmarks(loadBookmarks()); setBookmarkOpen((o) => !o); }}
           style={{
             background: "none", border: "none", cursor: "pointer", padding: 0,
             color: bookmarkOpen ? "#F5EFE6" : "rgba(245,239,230,0.55)",
@@ -326,7 +326,10 @@ export default function Navbar({ active }: NavbarProps) {
             onMouseEnter={(e) => { (e.currentTarget as HTMLButtonElement).style.color = "#F5EFE6"; }}
             onMouseLeave={(e) => { if (!loginOpen) (e.currentTarget as HTMLButtonElement).style.color = "rgba(245,239,230,0.55)"; }}
           >
-            <User size={18} strokeWidth={1.5} />
+            <span style={{ display: "flex", alignItems: "center", gap: "0.45rem" }}>
+              <User size={18} strokeWidth={1.5} />
+              <span className="hidden md:inline" style={{ fontFamily: "var(--font-dm-sans), sans-serif", fontSize: "13px", letterSpacing: "0.04em" }}>Sign in</span>
+            </span>
           </button>
         )}
       </div>

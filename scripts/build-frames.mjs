@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Builds the scroll-scrubbed library frame sequences from the raw source video.
 //
-//   npm run frames                  # uses ./Final.mp4 or ./raw-video/Final.mp4
+//   npm run frames                  # uses ./Final.mp4, ./raw-video/Final.mp4 or ./raw-video/Final-1600.mp4
 //   npm run frames -- path/to.mp4   # explicit source
 //
 // The source video is split into 7 equal scenes (duration / 7). Each scene is
@@ -51,7 +51,18 @@ if (!hasTool("ffmpeg") || !hasTool("ffprobe")) {
   process.exit(1);
 }
 
-const candidates = [process.argv[2], "Final.mp4", "raw-video/Final.mp4"].filter(Boolean);
+if (!run("ffmpeg", ["-hide_banner", "-encoders"]).includes("libwebp")) {
+  console.error(
+    [
+      "This ffmpeg build has no WebP encoder (libwebp).",
+      "Install a build with libwebp (e.g. `brew reinstall ffmpeg` on a Homebrew build that",
+      "lists libwebp under `ffmpeg -encoders`), or run this script on a machine that has it.",
+    ].join("\n")
+  );
+  process.exit(1);
+}
+
+const candidates = [process.argv[2], "Final.mp4", "raw-video/Final.mp4", "raw-video/Final-1600.mp4"].filter(Boolean);
 const source = candidates.map((p) => path.resolve(ROOT, p)).find((p) => fs.existsSync(p)) ?? null;
 
 let duration;
