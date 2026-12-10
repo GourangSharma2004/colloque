@@ -7,6 +7,7 @@ export const COLORS = {
   charcoal: "#2C2C2C",
   dark: "#1C1914",
   gold: "#C9A84C",
+  white: "#FFFFFF",
   muted: "rgba(245,239,230,0.82)",
   faint: "rgba(245,239,230,0.66)",
 } as const;

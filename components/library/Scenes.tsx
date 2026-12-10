@@ -74,7 +74,7 @@ export function ArrivalScene({ isMobile }: SceneProps) {
               fontSize: isMobile ? "56px" : "clamp(64px, 8vw, 112px)",
               lineHeight: 1,
               letterSpacing: "0.04em",
-              color: COLORS.gold,
+              color: COLORS.white,
               margin: 0,
               padding: "0.5rem 3rem",
               whiteSpace: "nowrap",
