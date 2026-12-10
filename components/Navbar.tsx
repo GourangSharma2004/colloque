@@ -6,6 +6,7 @@ import { Bookmark, Search, User, X, LogOut, Menu } from "lucide-react";
 import { useUser } from "@/lib/auth";
 import { search, type SearchResult } from "@/lib/search-index";
 import { isSectionEnabled, isParkedPath } from "@/lib/features";
+import LibraryCardSignup from "@/components/library/LibraryCardSignup";
 
 type BookmarkItem = {
   id: string;
@@ -69,16 +70,17 @@ export default function Navbar({ active }: NavbarProps) {
   const [bookmarkOpen, setBookmarkOpen] = useState(false);
   const [bookmarks, setBookmarks] = useState<BookmarkItem[]>([]);
   const bookmarkBtnRef = useRef<HTMLButtonElement>(null);
-  const { user, signInWithMagicLink, signOut, getDisplayName } = useUser();
-  const [email, setEmail] = useState("");
-  const [authError, setAuthError] = useState<string | null>(null);
-  const [magicLinkSent, setMagicLinkSent] = useState(false);
-  const [authLoading, setAuthLoading] = useState(false);
+  const { user, signOut, getDisplayName } = useUser();
+  const [cardReduced, setCardReduced] = useState(false);
 
   useEffect(() => {
     const handleScroll = () => setScrolled(window.scrollY > 10);
     window.addEventListener("scroll", handleScroll, { passive: true });
     return () => window.removeEventListener("scroll", handleScroll);
+  }, []);
+
+  useEffect(() => {
+    setCardReduced(window.matchMedia("(prefers-reduced-motion: reduce)").matches);
   }, []);
 
   useEffect(() => {
@@ -98,20 +100,6 @@ export default function Navbar({ active }: NavbarProps) {
   };
 
   const visibleBookmarks = bookmarks.filter((b) => !isParkedPath(b.href));
-
-  const handleMagicLink = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!email) return;
-    setAuthError(null);
-    setAuthLoading(true);
-    const { error } = await signInWithMagicLink(email);
-    setAuthLoading(false);
-    if (error) {
-      setAuthError(error.message || "Failed to send magic link");
-    } else {
-      setMagicLinkSent(true);
-    }
-  };
 
   const handleSignOut = async () => {
     setLoginOpen(false);
@@ -153,7 +141,7 @@ export default function Navbar({ active }: NavbarProps) {
       {/* ── Center: Nav links ── */}
       <ul
         className="hidden md:flex items-center gap-8"
-        style={{ listStyle: "none", margin: 0, padding: 0 }}
+        style={{ listStyle: "none", margin: 0, padding: 0, position: "absolute", left: "50%", top: "50%", transform: "translate(-50%, -50%)" }}
       >
         {VISIBLE_NAV_LINKS.map((link) => {
           const isActive = active === link.key;
@@ -624,149 +612,83 @@ export default function Navbar({ active }: NavbarProps) {
           }}
         />
 
-        {/* Card */}
-        <div
-          style={{
-            position: "fixed",
-            top: "50%", left: "50%",
-            transform: "translate(-50%, -50%)",
-            zIndex: 101,
-            width: "100%", maxWidth: "420px",
-            backgroundColor: "#141414",
-            border: "1px solid rgba(245,239,230,0.10)",
-            borderRadius: "8px",
-            padding: "2.5rem 2.25rem 2rem",
-            boxShadow: "0 24px 60px rgba(0,0,0,0.60)",
-          }}
-        >
-          {/* Close */}
-          <button
-            onClick={() => setLoginOpen(false)}
-            style={{ position: "absolute", top: "1.1rem", right: "1.1rem", background: "none", border: "none", cursor: "pointer", color: "rgba(245,239,230,0.40)", padding: 0, transition: "color 0.2s" }}
-            onMouseEnter={(e) => { (e.currentTarget as HTMLButtonElement).style.color = "#F5EFE6"; }}
-            onMouseLeave={(e) => { (e.currentTarget as HTMLButtonElement).style.color = "rgba(245,239,230,0.40)"; }}
+        {user ? (
+          /* ── Signed in ── */
+          <div
+            style={{
+              position: "fixed",
+              top: "50%", left: "50%",
+              transform: "translate(-50%, -50%)",
+              zIndex: 101,
+              width: "100%", maxWidth: "420px",
+              backgroundColor: "#141414",
+              border: "1px solid rgba(245,239,230,0.10)",
+              borderRadius: "8px",
+              padding: "2.5rem 2.25rem 2rem",
+              boxShadow: "0 24px 60px rgba(0,0,0,0.60)",
+            }}
           >
-            <X size={18} strokeWidth={1.5} />
-          </button>
-
-          {user ? (
-            <>
-              {/* Logged in view */}
-              <h2 style={{ fontFamily: "var(--font-cormorant), Georgia, serif", fontSize: "28px", fontStyle: "italic", fontWeight: 700, color: "#F5EFE6", marginBottom: "0.35rem", letterSpacing: "-0.01em" }}>
-                Hello, {getDisplayName()}
-              </h2>
-              <p style={{ fontFamily: "var(--font-dm-sans), sans-serif", fontSize: "13px", fontWeight: 300, color: "rgba(245,239,230,0.45)", marginBottom: "2rem" }}>
-                {user.email}
-              </p>
-
-              <button
-                onClick={handleSignOut}
-                style={{
-                  width: "100%", display: "flex", alignItems: "center", justifyContent: "center", gap: "0.5rem",
-                  padding: "0.75rem",
-                  backgroundColor: "rgba(255,255,255,0.06)",
-                  border: "1px solid rgba(245,239,230,0.12)",
-                  borderRadius: "5px",
-                  cursor: "pointer",
-                  color: "#F5EFE6",
-                  fontFamily: "var(--font-dm-sans), sans-serif",
-                  fontSize: "13px", fontWeight: 400,
-                  transition: "background-color 0.2s",
-                }}
-                onMouseEnter={(e) => { (e.currentTarget as HTMLButtonElement).style.backgroundColor = "rgba(255,255,255,0.11)"; }}
-                onMouseLeave={(e) => { (e.currentTarget as HTMLButtonElement).style.backgroundColor = "rgba(255,255,255,0.06)"; }}
-              >
-                <LogOut size={16} strokeWidth={1.5} />
-                Sign Out
-              </button>
-            </>
-          ) : (
-            <>
-              {magicLinkSent ? (
-                /* ── Confirmation ── */
-                <>
-                  <div style={{ textAlign: "center", padding: "1rem 0" }}>
-                    <div style={{ width: "48px", height: "48px", borderRadius: "50%", backgroundColor: "rgba(201,168,76,0.15)", border: "1px solid rgba(201,168,76,0.3)", display: "flex", alignItems: "center", justifyContent: "center", margin: "0 auto 1.5rem" }}>
-                      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#C9A84C" strokeWidth="1.5"><path d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"/></svg>
-                    </div>
-                    <h2 style={{ fontFamily: "var(--font-cormorant), Georgia, serif", fontSize: "26px", fontStyle: "italic", fontWeight: 700, color: "#F5EFE6", marginBottom: "0.75rem" }}>Check your inbox</h2>
-                    <p style={{ fontFamily: "var(--font-dm-sans), sans-serif", fontSize: "13px", fontWeight: 300, color: "rgba(245,239,230,0.55)", lineHeight: 1.6, marginBottom: "2rem" }}>
-                      We sent a magic link to <span style={{ color: "#C9A84C" }}>{email}</span>. Click it to sign in — no password needed.
-                    </p>
-                    <button
-                      onClick={() => { setMagicLinkSent(false); setEmail(""); setLoginOpen(false); }}
-                      style={{ background: "none", border: "none", cursor: "pointer", color: "rgba(245,239,230,0.40)", fontFamily: "var(--font-dm-sans), sans-serif", fontSize: "12px", letterSpacing: "0.1em" }}
-                    >
-                      Dismiss
-                    </button>
-                  </div>
-                </>
-              ) : (
-                /* ── Magic link form ── */
-                <>
-                  <h2 style={{ fontFamily: "var(--font-cormorant), Georgia, serif", fontSize: "28px", fontStyle: "italic", fontWeight: 700, color: "#F5EFE6", marginBottom: "0.35rem", letterSpacing: "-0.01em" }}>
-                    Welcome back
-                  </h2>
-                  <p style={{ fontFamily: "var(--font-dm-sans), sans-serif", fontSize: "13px", fontWeight: 300, color: "rgba(245,239,230,0.45)", marginBottom: "1.75rem" }}>
-                    Enter your email to receive a magic sign-in link
-                  </p>
-
-                  <form onSubmit={handleMagicLink}>
-                    <div style={{ marginBottom: "1.25rem" }}>
-                      <label style={{ display: "block", fontFamily: "var(--font-dm-sans), sans-serif", fontSize: "11px", fontWeight: 500, letterSpacing: "0.12em", textTransform: "uppercase", color: "rgba(245,239,230,0.45)", marginBottom: "0.5rem" }}>
-                        Email
-                      </label>
-                      <input
-                        type="email"
-                        placeholder="you@example.com"
-                        value={email}
-                        onChange={(e) => setEmail(e.target.value)}
-                        required
-                        style={{
-                          width: "100%", padding: "0.65rem 0.9rem",
-                          backgroundColor: "rgba(255,255,255,0.05)",
-                          border: "1px solid rgba(245,239,230,0.12)",
-                          borderRadius: "5px",
-                          color: "#F5EFE6",
-                          fontFamily: "var(--font-dm-sans), sans-serif",
-                          fontSize: "14px", fontWeight: 300,
-                          outline: "none",
-                          boxSizing: "border-box",
-                        }}
-                      />
-                    </div>
-
-                    {authError && (
-                      <p style={{ fontFamily: "var(--font-dm-sans), sans-serif", fontSize: "12px", color: "#ff6b6b", marginBottom: "1rem" }}>
-                        {authError}
-                      </p>
-                    )}
-
-                    <button
-                      type="submit"
-                      disabled={authLoading}
-                      style={{
-                        width: "100%", padding: "0.75rem",
-                        backgroundColor: authLoading ? "rgba(196,151,58,0.5)" : "#C4973A",
-                        border: "none", borderRadius: "5px",
-                        color: "#0e0e0e",
-                        fontFamily: "var(--font-dm-sans), sans-serif",
-                        fontSize: "13px", fontWeight: 600,
-                        letterSpacing: "0.1em", textTransform: "uppercase",
-                        cursor: authLoading ? "not-allowed" : "pointer",
-                        transition: "background-color 0.2s",
-                      }}
-                      onMouseEnter={(e) => { if (!authLoading) (e.currentTarget as HTMLButtonElement).style.backgroundColor = "#D4A843"; }}
-                      onMouseLeave={(e) => { if (!authLoading) (e.currentTarget as HTMLButtonElement).style.backgroundColor = "#C4973A"; }}
-                    >
-                      {authLoading ? "Sending…" : "Send Magic Link"}
-                    </button>
-                  </form>
-                </>
-              )}
-            </>
-          )}
-        </div>
+            <button
+              onClick={() => setLoginOpen(false)}
+              aria-label="Close"
+              style={{ position: "absolute", top: "1.1rem", right: "1.1rem", background: "none", border: "none", cursor: "pointer", color: "rgba(245,239,230,0.40)", padding: 0, transition: "color 0.2s" }}
+              onMouseEnter={(e) => { (e.currentTarget as HTMLButtonElement).style.color = "#F5EFE6"; }}
+              onMouseLeave={(e) => { (e.currentTarget as HTMLButtonElement).style.color = "rgba(245,239,230,0.40)"; }}
+            >
+              <X size={18} strokeWidth={1.5} />
+            </button>
+            <h2 style={{ fontFamily: "var(--font-cormorant), Georgia, serif", fontSize: "28px", fontStyle: "italic", fontWeight: 700, color: "#F5EFE6", marginBottom: "0.35rem", letterSpacing: "-0.01em" }}>
+              Hello, {getDisplayName()}
+            </h2>
+            <p style={{ fontFamily: "var(--font-dm-sans), sans-serif", fontSize: "13px", fontWeight: 300, color: "rgba(245,239,230,0.45)", marginBottom: "2rem" }}>
+              {user.email}
+            </p>
+            <button
+              onClick={handleSignOut}
+              style={{
+                width: "100%", display: "flex", alignItems: "center", justifyContent: "center", gap: "0.5rem",
+                padding: "0.75rem",
+                backgroundColor: "rgba(255,255,255,0.06)",
+                border: "1px solid rgba(245,239,230,0.12)",
+                borderRadius: "5px",
+                cursor: "pointer",
+                color: "#F5EFE6",
+                fontFamily: "var(--font-dm-sans), sans-serif",
+                fontSize: "13px", fontWeight: 400,
+                transition: "background-color 0.2s",
+              }}
+              onMouseEnter={(e) => { (e.currentTarget as HTMLButtonElement).style.backgroundColor = "rgba(255,255,255,0.11)"; }}
+              onMouseLeave={(e) => { (e.currentTarget as HTMLButtonElement).style.backgroundColor = "rgba(255,255,255,0.06)"; }}
+            >
+              <LogOut size={16} strokeWidth={1.5} />
+              Sign Out
+            </button>
+          </div>
+        ) : (
+          /* ── Same library card as the landing page ── */
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label="Colloque library card"
+            style={{
+              position: "fixed",
+              top: "50%", left: "50%",
+              transform: "translate(-50%, -50%)",
+              zIndex: 101,
+              width: "min(420px, calc(100vw - 2rem))",
+            }}
+          >
+            <button
+              onClick={() => setLoginOpen(false)}
+              aria-label="Close"
+              className="lib-focus"
+              style={{ position: "absolute", top: "-2.75rem", right: 0, width: "36px", height: "36px", borderRadius: "50%", display: "flex", alignItems: "center", justifyContent: "center", background: "rgba(28,25,20,0.7)", border: "1px solid rgba(201,168,76,0.3)", cursor: "pointer", color: "#F5EFE6", padding: 0 }}
+            >
+              <X size={18} strokeWidth={1.5} />
+            </button>
+            <LibraryCardSignup reduced={cardReduced} initialMode="signin" />
+          </div>
+        )}
       </>
     )}
     </>

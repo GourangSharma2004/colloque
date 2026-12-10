@@ -28,8 +28,13 @@ export default function ColloqueBot() {
         transition: { duration: 1.1, ease: 'easeOut' },
       });
     };
+    const handleOpen = () => setIsOpen(true);
     window.addEventListener('colloque-bot-pulse', handlePulse);
-    return () => window.removeEventListener('colloque-bot-pulse', handlePulse);
+    window.addEventListener('colloque-bot-open', handleOpen);
+    return () => {
+      window.removeEventListener('colloque-bot-pulse', handlePulse);
+      window.removeEventListener('colloque-bot-open', handleOpen);
+    };
   }, [pulse]);
 
   const handleSend = async () => {

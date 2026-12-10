@@ -62,31 +62,35 @@ const clamp01 = (v: number) => Math.min(1, Math.max(0, v));
 
 export function ArrivalScene({ isMobile }: SceneProps) {
   return (
-    <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: isMobile ? "0.75rem" : "1.25rem", textAlign: "center", width: "min(780px, 100%)" }}>
-      <Beat from={0}>
-        <p
-          style={{
-            fontFamily: SERIF,
-            fontStyle: "italic",
-            fontWeight: 700,
-            fontSize: isMobile ? "40px" : "clamp(48px, 6vw, 76px)",
-            letterSpacing: "0.04em",
-            color: COLORS.gold,
-            margin: 0,
-            padding: "0.4rem 2.5rem",
-            borderRadius: "999px",
-            background: "radial-gradient(closest-side, rgba(12,10,8,0.6), rgba(12,10,8,0))",
-            textShadow: "0 2px 18px rgba(0,0,0,0.55)",
-          }}
-        >
-          Colloque
-        </p>
-      </Beat>
-      <Beat from={0.22} style={{ ...panel(isMobile), width: "100%", boxSizing: "border-box" }}>
+    <>
+      {/* Wordmark sits at the exact centre of the viewport, then hands over to the headline. */}
+      <div style={{ position: "absolute", top: "50%", left: "50%", transform: "translate(-50%, -50%)", pointerEvents: "none" }}>
+        <Beat from={0} to={0.26}>
+          <p
+            style={{
+              fontFamily: SERIF,
+              fontStyle: "italic",
+              fontWeight: 700,
+              fontSize: isMobile ? "56px" : "clamp(64px, 8vw, 112px)",
+              lineHeight: 1,
+              letterSpacing: "0.04em",
+              color: COLORS.gold,
+              margin: 0,
+              padding: "0.5rem 3rem",
+              whiteSpace: "nowrap",
+              background: "radial-gradient(closest-side, rgba(12,10,8,0.6), rgba(12,10,8,0))",
+              textShadow: "0 2px 18px rgba(0,0,0,0.55)",
+            }}
+          >
+            Colloque
+          </p>
+        </Beat>
+      </div>
+      <Beat from={0.24} style={{ ...panel(isMobile), width: "min(780px, 100%)", boxSizing: "border-box", textAlign: "center" }}>
         <h1 style={{ ...displayHeading, fontSize: isMobile ? "clamp(32px, 9vw, 40px)" : "clamp(40px, 5.2vw, 70px)" }}>
-          <Beat from={0.25} inline>Read well.</Beat>
-          <Beat from={0.35} inline>Think sharp.</Beat>
-          <Beat from={0.45} inline style={{ fontStyle: "italic", color: COLORS.gold }}>Speak with weight.</Beat>
+          <Beat from={0.27} inline>Read well.</Beat>
+          <Beat from={0.37} inline>Think sharp.</Beat>
+          <Beat from={0.47} inline style={{ fontStyle: "italic", color: COLORS.gold }}>Speak with weight.</Beat>
         </h1>
         <Beat from={0.6} style={{ marginTop: isMobile ? "0.9rem" : "1.4rem", display: "flex", flexDirection: "column", alignItems: "center", gap: "1rem" }}>
           <p style={{ ...bodyText, fontSize: isMobile ? "15px" : "17px", color: COLORS.cream }}>
@@ -101,7 +105,7 @@ export function ArrivalScene({ isMobile }: SceneProps) {
           </span>
         </Beat>
       </Beat>
-    </div>
+    </>
   );
 }
 
@@ -297,13 +301,47 @@ export function TableScene({ index, latest, reduced, isMobile }: SceneProps) {
 
 // ── Scene 6 — Margin Note ────────────────────────────────────────────────────
 
+function CompanionStep({ n, title, hint, ask, answer, isMobile }: { n: number; title: string; hint: string; ask: ReactNode; answer: ReactNode; isMobile: boolean }) {
+  return (
+    <div
+      style={{
+        ...glass,
+        padding: isMobile ? "0.85rem 1rem" : "1.1rem 1.25rem",
+        border: "1px solid rgba(201,168,76,0.45)",
+        boxShadow: "0 0 28px rgba(201,168,76,0.18)",
+      }}
+    >
+      <div style={{ display: "flex", alignItems: "center", gap: "0.7rem", marginBottom: "0.65rem" }}>
+        <span aria-hidden style={{ width: "28px", height: "28px", flexShrink: 0, borderRadius: "50%", display: "flex", alignItems: "center", justifyContent: "center", background: COLORS.gold, color: COLORS.dark, fontFamily: SANS, fontSize: "13px", fontWeight: 600 }}>
+          {n}
+        </span>
+        <div>
+          <p style={{ fontFamily: SERIF, fontWeight: 600, fontSize: isMobile ? "19px" : "22px", lineHeight: 1.1, color: COLORS.cream, margin: 0 }}>{title}</p>
+          <p style={{ fontFamily: SANS, fontSize: "12px", color: COLORS.muted, margin: "0.15rem 0 0" }}>{hint}</p>
+        </div>
+      </div>
+      <div style={{ display: "flex", flexDirection: "column", gap: "0.45rem" }}>
+        <p style={{ alignSelf: "flex-end", maxWidth: "90%", margin: 0, padding: "0.45rem 0.8rem", borderRadius: "12px 12px 2px 12px", background: "rgba(201,168,76,0.2)", border: "1px solid rgba(201,168,76,0.35)", fontFamily: SANS, fontSize: isMobile ? "12.5px" : "13.5px", color: COLORS.cream, lineHeight: 1.45 }}>
+          <span style={{ color: COLORS.faint }}>You: </span>{ask}
+        </p>
+        <p style={{ alignSelf: "flex-start", maxWidth: "94%", margin: 0, padding: "0.5rem 0.8rem", borderRadius: "12px 12px 12px 2px", background: "rgba(245,239,230,0.08)", border: "1px solid rgba(245,239,230,0.12)", fontFamily: SANS, fontSize: isMobile ? "12.5px" : "13.5px", color: COLORS.cream, lineHeight: 1.5 }}>
+          <span style={{ color: COLORS.gold }}>Companion: </span>{answer}
+        </p>
+      </div>
+    </div>
+  );
+}
+
 export function MarginScene({ index, reduced, isMobile, active }: SceneProps) {
+  const highlightRef = useRef<HTMLSpanElement>(null);
   const underlineRef = useRef<HTMLSpanElement>(null);
   const pulsed = useRef(false);
 
   useSceneProgress(index, (p) => {
-    const t = clamp01((p - 0.22) / 0.16);
-    if (underlineRef.current) underlineRef.current.style.backgroundSize = `${t * 100}% 2px`;
+    const w = clamp01((p - 0.3) / 0.1);
+    if (highlightRef.current) highlightRef.current.style.backgroundSize = `${w * 100}% 100%`;
+    const u = clamp01((p - 0.55) / 0.12);
+    if (underlineRef.current) underlineRef.current.style.backgroundSize = `${u * 100}% 2px`;
   });
 
   useEffect(() => {
@@ -312,55 +350,88 @@ export function MarginScene({ index, reduced, isMobile, active }: SceneProps) {
     window.dispatchEvent(new CustomEvent("colloque-bot-pulse"));
   }, [active, index, reduced]);
 
-  const note: CSSProperties = {
-    ...glass,
-    padding: isMobile ? "0.9rem 1rem" : "1.2rem 1.35rem",
-    border: "1px solid rgba(201,168,76,0.55)",
-    boxShadow: "0 0 0 1px rgba(201,168,76,0.15), 0 0 32px rgba(201,168,76,0.28)",
+  const badge: CSSProperties = {
+    display: "inline-flex",
+    alignItems: "center",
+    justifyContent: "center",
+    width: "18px",
+    height: "18px",
+    marginLeft: "4px",
+    borderRadius: "50%",
+    background: COLORS.gold,
+    color: COLORS.dark,
+    fontFamily: SANS,
+    fontSize: "10px",
+    fontWeight: 600,
+    verticalAlign: "super",
+    lineHeight: 1,
   };
-  const noteLabel: CSSProperties = { ...eyebrow, marginBottom: "0.4rem" };
-  const noteText: CSSProperties = { fontFamily: SANS, fontSize: isMobile ? "13.5px" : "15px", lineHeight: 1.55, color: COLORS.cream, margin: 0 };
 
   return (
-    <div style={{ width: "min(1040px, 100%)", display: "grid", gridTemplateColumns: isMobile ? "1fr" : "1fr 340px", gap: isMobile ? "0.8rem" : "1.75rem", alignItems: "center" }}>
-      <div style={{ display: "flex", flexDirection: "column", gap: isMobile ? "0.8rem" : "1.1rem" }}>
+    <div style={{ width: "min(1080px, 100%)", display: "grid", gridTemplateColumns: isMobile ? "1fr" : "1fr 400px", gap: isMobile ? "0.7rem" : "1.5rem", alignItems: "center" }}>
+      <div style={{ display: "flex", flexDirection: "column", gap: isMobile ? "0.7rem" : "1.1rem" }}>
         <Beat from={0.03} style={panel(isMobile)}>
-          <p style={eyebrow}>The Margin</p>
-          <h2 style={{ ...displayHeading, fontSize: isMobile ? "30px" : "clamp(36px, 4vw, 56px)", marginTop: "0.4rem" }}>Your reading companion.</h2>
-          <p style={{ ...bodyText, fontSize: isMobile ? "14px" : "16px", marginTop: "0.5rem" }}>Define any word. Summarize any passage.</p>
-        </Beat>
-        <Beat from={0.1} style={{ ...panel(isMobile), background: "rgba(245,239,230,0.08)" }}>
-          <p style={{ ...eyebrow, color: COLORS.faint }}>Sample passage</p>
-          <p style={{ fontFamily: SERIF, fontSize: isMobile ? "17px" : "clamp(19px, 1.8vw, 22px)", lineHeight: 1.5, color: COLORS.cream, margin: "0.5rem 0 0" }}>
-            We rush from one obligation to the next, mistaking motion for progress. Yet the mind does its best work in quiet.{" "}
-            <span
-              ref={underlineRef}
-              style={{
-                backgroundImage: `linear-gradient(${COLORS.gold}, ${COLORS.gold})`,
-                backgroundRepeat: "no-repeat",
-                backgroundPosition: "0 100%",
-                backgroundSize: "0% 2px",
-                paddingBottom: "2px",
-              }}
-            >
-              Equanimity is not the absence of feeling, but the refusal to be ruled by it.
-            </span>{" "}
-            Those who learn to be still see what the hurried cannot.
+          <p style={eyebrow}>Built into every summary</p>
+          <h2 style={{ ...displayHeading, fontSize: isMobile ? "28px" : "clamp(36px, 4vw, 54px)", marginTop: "0.4rem" }}>Your reading companion.</h2>
+          <p style={{ ...bodyText, fontSize: isMobile ? "13.5px" : "16px", marginTop: "0.5rem", color: COLORS.cream }}>
+            Define any word. Summarize any passage.
           </p>
+          <p style={{ ...bodyText, fontSize: isMobile ? "13px" : "14.5px", marginTop: "0.4rem" }}>
+            Stuck while reading? Open the gold button at the bottom-right of any page, paste a word or a passage, and get a plain-English answer — without leaving the book.
+          </p>
+        </Beat>
+        {!isMobile && (
+          <Beat from={0.15} style={{ ...panel(isMobile), background: "rgba(245,239,230,0.08)" }}>
+            <p style={{ ...eyebrow, color: COLORS.faint }}>Example · while reading a summary</p>
+            <p style={{ fontFamily: SERIF, fontSize: "clamp(19px, 1.8vw, 22px)", lineHeight: 1.55, color: COLORS.cream, margin: "0.5rem 0 0" }}>
+              We rush from one obligation to the next, mistaking motion for progress. Yet the mind does its best work in quiet.{" "}
+              <span ref={underlineRef} style={{ backgroundImage: `linear-gradient(${COLORS.gold}, ${COLORS.gold})`, backgroundRepeat: "no-repeat", backgroundPosition: "0 100%", backgroundSize: "0% 2px", paddingBottom: "2px" }}>
+                <span
+                  ref={highlightRef}
+                  style={{ backgroundImage: "linear-gradient(rgba(201,168,76,0.35), rgba(201,168,76,0.35))", backgroundRepeat: "no-repeat", backgroundSize: "0% 100%", borderRadius: "3px", padding: "0 2px" }}
+                >
+                  Equanimity
+                </span>
+                <span aria-hidden style={badge}>1</span> is not the absence of feeling, but the refusal to be ruled by it.
+              </span>
+              <span aria-hidden style={badge}>2</span> Those who learn to be still see what the hurried cannot.
+            </p>
+          </Beat>
+        )}
+      </div>
+      <div style={{ display: "flex", flexDirection: "column", gap: isMobile ? "0.6rem" : "0.9rem" }}>
+        <Beat from={0.35}>
+          <CompanionStep
+            n={1}
+            title="Don't know a word? Define it."
+            hint="Choose Define, type the word."
+            ask={<>Define: <em>equanimity</em></>}
+            answer="Calmness and composure, especially under pressure."
+            isMobile={isMobile}
+          />
+        </Beat>
+        <Beat from={0.6}>
+          <CompanionStep
+            n={2}
+            title="Dense passage? Summarize it."
+            hint="Choose Summarize, paste the text."
+            ask={isMobile ? "Summarize this passage" : "Summarize the underlined passage"}
+            answer="Staying calm isn't feeling nothing — it's choosing your response instead of reacting."
+            isMobile={isMobile}
+          />
+        </Beat>
+        <Beat from={0.78} style={{ display: "flex", alignItems: "center", gap: "0.75rem", flexWrap: "wrap" }}>
+          <button
+            type="button"
+            className="lib-focus"
+            onClick={() => window.dispatchEvent(new CustomEvent("colloque-bot-open"))}
+            style={{ ...goldButton, border: "none", cursor: "pointer" }}
+          >
+            Try the companion now
+          </button>
+          <span style={{ fontFamily: SANS, fontSize: "12.5px", color: COLORS.muted }}>or tap the gold button ↘</span>
         </Beat>
       </div>
-      <Overlap reduced={reduced}>
-        <Beat from={0.4} to={0.7} style={note}>
-          <p style={noteLabel}>Define</p>
-          <p style={noteText}>
-            <strong style={{ fontFamily: SERIF, fontSize: "1.25em", fontWeight: 600 }}>equanimity</strong> <em>(n.)</em> — mental calmness and composure, especially under pressure.
-          </p>
-        </Beat>
-        <Beat from={0.7} to={0.95} style={note}>
-          <p style={noteLabel}>Summarize</p>
-          <p style={noteText}>Stillness isn&rsquo;t doing nothing — it&rsquo;s choosing your response instead of simply reacting.</p>
-        </Beat>
-      </Overlap>
     </div>
   );
 }

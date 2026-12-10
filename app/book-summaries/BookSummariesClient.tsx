@@ -181,9 +181,14 @@ export default function BookSummariesClient({ featuredBooks, query, targetId }: 
           }}
         >
           <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: "0.75rem 1.5rem", justifyContent: "space-between" }}>
-            <h1 style={{ fontFamily: SERIF, fontWeight: 600, fontSize: "clamp(30px, 4vw, 46px)", lineHeight: 1, color: COLORS.cream, margin: 0 }}>
-              The Library
-            </h1>
+            <div>
+              <h1 style={{ fontFamily: SERIF, fontWeight: 600, fontSize: "clamp(30px, 4vw, 46px)", lineHeight: 1, color: COLORS.cream, margin: 0 }}>
+                The Library
+              </h1>
+              <p style={{ fontFamily: SANS, fontSize: "13px", color: COLORS.gold, margin: "0.4rem 0 0", letterSpacing: "0.04em" }}>
+                Each summary takes about 1 hour to read.
+              </p>
+            </div>
             <div style={{ display: "flex", alignItems: "center", gap: "1rem", flex: "1 1 280px", justifyContent: "flex-end" }}>
               <div style={{ position: "relative", flex: "1 1 auto", maxWidth: "360px" }}>
                 <Search size={15} strokeWidth={1.6} aria-hidden style={{ position: "absolute", left: "0.85rem", top: "50%", transform: "translateY(-50%)", color: COLORS.faint, pointerEvents: "none" }} />

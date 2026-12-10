@@ -5,7 +5,7 @@ import Link from "next/link";
 import { Bookmark } from "lucide-react";
 import { useDocumentationBookmark } from "@/lib/useDocumentationBookmark";
 import { getSummarySlug, type FeaturedBook } from "@/app/book-summaries/data";
-import { COLORS, SANS, SERIF, READ_TIME, goldButton } from "./tokens";
+import { COLORS, SANS, SERIF, goldButton } from "./tokens";
 
 // ── Types ────────────────────────────────────────────────────────────────────
 
@@ -215,19 +215,6 @@ export default function BookCard({ book, width, showBookmark = true }: BookCardP
         <p style={{ fontFamily: SANS, fontSize: "13px", color: COLORS.muted, margin: 0, lineHeight: 1.4 }}>
           {book.author}
         </p>
-        <p
-          style={{
-            fontFamily: SANS,
-            fontSize: "11px",
-            fontWeight: 500,
-            letterSpacing: "0.14em",
-            textTransform: "uppercase",
-            color: COLORS.gold,
-            margin: "0.4rem 0 0",
-          }}
-        >
-          {READ_TIME}
-        </p>
       </Link>
       {showBookmark && (
         <div style={{ position: "absolute", top: "8px", right: "8px", zIndex: 2 }}>
@@ -292,7 +279,7 @@ export function FeaturedSummary({ book, label = "Latest", compact = false, headi
           {book.title}
         </Heading>
         <p style={{ fontFamily: SANS, fontSize: compact ? "13px" : "15px", color: COLORS.muted, margin: 0 }}>
-          {book.author} · {READ_TIME}
+          {book.author}
         </p>
         {!compact && (
           <p
