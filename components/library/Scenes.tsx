@@ -120,7 +120,7 @@ export function HallScene({ index, books, reduced, isMobile }: SceneProps) {
     const t = clamp01((p - 0.5) / 0.22);
     const eased = 1 - Math.pow(1 - t, 3);
     if (summariesRef.current) summariesRef.current.textContent = String(Math.round(total * eased));
-    if (minutesRef.current) minutesRef.current.textContent = String(Math.round(30 * eased));
+    if (minutesRef.current) minutesRef.current.textContent = String(Math.round(60 * eased));
   });
 
   const factNumber: CSSProperties = { fontFamily: SERIF, fontWeight: 600, fontSize: isMobile ? "40px" : "clamp(48px, 5vw, 68px)", color: COLORS.gold, lineHeight: 1, display: "block" };
@@ -143,7 +143,7 @@ export function HallScene({ index, books, reduced, isMobile }: SceneProps) {
                 <span style={factLabel}>summaries</span>
               </span>
             </p>
-            <p style={{ margin: 0 }} aria-label="30 minutes each">
+            <p style={{ margin: 0 }} aria-label="60 minutes each">
               <span aria-hidden>
                 <span ref={minutesRef} style={factNumber}>0</span>
                 <span style={factLabel}>minutes each</span>
